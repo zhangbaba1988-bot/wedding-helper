@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<meta name="theme-color" content="#e75480">
+<title>婚礼助手 · 礼簿记账</title>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{--pink:#e75480;--gold:#d4a853;--bg:#fef6f6;--card:#fff;--text:#2d2d2d;--text-dim:#8e8e93;--radius:16px;--shadow:0 2px 12px rgba(0,0,0,.06)}
+html,body{height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+.app{height:100vh;display:flex;flex-direction:column;max-width:500px;margin:0 auto;position:relative}
+
+/* 头部 */
+.header{background:linear-gradient(135deg,var(--pink),#c0397a);color:white;padding:20px 16px 24px;flex-shrink:0}
+.header-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.header h1{font-size:20px;display:flex;align-items:center;gap:8px}
+.summary{display:flex;gap:12px}
+.summary-item{flex:1;background:rgba(255,255,255,.15);backdrop-filter:blur(10px);border-radius:14px;padding:12px;text-align:center}
+.summary-num{font-size:28px;font-weight:800}
+.summary-label{font-size:12px;opacity:.8;margin-top:2px}
+
+/* 导航 */
+.nav{display:flex;background:var(--card);border-radius:14px;margin:-12px 16px 0;padding:4px;box-shadow:var(--shadow);flex-shrink:0;position:relative;z-index:2}
+.nav-btn{flex:1;padding:10px;border-radius:12px;border:none;background:transparent;font-size:14px;font-weight:500;cursor:pointer;transition:.2s;color:var(--text-dim)}
+.nav-btn.active{background:var(--pink);color:white;font-weight:600}
+
+/* 页面 */
+.page{display:none;flex-direction:column;flex:1;overflow:hidden}
+.page.show{display:flex}
+.page-body{flex:1;overflow-y:auto;padding:12px 16px;-webkit-overflow-scrolling:touch}
+
+/* 表单 */
+.t-input{width:100%;padding:14px;border-radius:12px;border:1px solid #eee;background:var(--card);color:var(--text);font-size:16px;outline:none;font-family:inherit;transition:.2s}
+.t-input:focus{border-color:var(--pink);box-shadow:0 0 0 3px rgba(231,84,128,.1)}
+.t-label{font-size:13px;color:var(--text-dim);margin-bottom:4px;margin-top:10px}
+.t-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:14px 24px;border-radius:14px;border:none;font-size:16px;font-weight:600;cursor:pointer;transition:.2s}
+.t-btn:active{transform:scale(.97)}
+.t-btn-pink{background:var(--pink);color:white;width:100%}
+.t-btn-gold{background:var(--gold);color:white;width:100%}
+.t-btn-outline{background:transparent;border:1px solid #ddd;color:var(--text)}
+.btn-row{display:flex;gap:8px}
+.btn-row .t-btn{flex:1}
+
+/* 卡片列表 */
+.record-card{background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:8px;box-shadow:var(--shadow);display:flex;align-items:center;gap:12px;animation:fadeIn .3s}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.record-avatar{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+.record-info{flex:1;min-width:0}
+.record-name{font-size:16px;font-weight:600}
+.record-meta{font-size:12px;color:var(--text-dim);margin-top:2px}
+.record-amount{font-size:18px;font-weight:700;color:var(--pink);white-space:nowrap}
+.record-del{background:none;border:none;color:#ccc;font-size:20px;cursor:pointer;padding:4px}
+.record-del:active{transform:scale(.9)}
+
+/* 空状态 */
+.empty-state{text-align:center;padding:50px 0;color:var(--text-dim)}
+.empty-state .e-icon{font-size:64px;margin-bottom:12px}
+.empty-state p{font-size:15px}
+.empty-state .sub{font-size:13px;margin-top:4px;opacity:.7}
+
+/* Modal */
+.modal{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:100;align-items:flex-end;justify-content:center}
+.modal.show{display:flex}
+.modal-sheet{background:var(--card);border-radius:24px 24px 0 0;width:100%;max-width:500px;padding:24px;padding-bottom:calc(24px + env(safe-area-inset-bottom,0));animation:slideUp .35s}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.modal-handle{width:40px;height:4px;background:#ddd;border-radius:2px;margin:0 auto 20px}
+.modal h3{font-size:20px;margin-bottom:4px}
+.modal .sub{font-size:13px;color:var(--text-dim);margin-bottom:16px}
+
+/* Toast */
+.toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.85);color:white;padding:12px 24px;border-radius:12px;font-size:14px;z-index:999;opacity:0;transition:.3s;pointer-events:none}
+.toast.show{opacity:1}
+
+/* 问候语 */
+.greeting-block{background:linear-gradient(135deg,#fff5f5,#fef0e0);border-radius:14px;padding:16px;margin-bottom:12px;border:1px dashed var(--gold);text-align:center}
+.greeting-block textarea{width:100%;border:none;background:transparent;font-size:13px;color:var(--text-dim);resize:none;outline:none;text-align:center;line-height:1.6;font-family:inherit;min-height:60px}
+.greeting-block .g-hint{font-size:11px;color:#ccc;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ====== 首页头部 ====== -->
+<div class="header">
+  <div class="header-top">
+    <h1>💒 婚礼助手</h1>
+    <span style="font-size:13px;opacity:.8" id="statsDate"></span>
+  </div>
+  <div class="summary">
+    <div class="summary-item"><div class="summary-num" id="totalGuests">0</div><div class="summary-label">宾客总数</div></div>
+    <div class="summary-item"><div class="summary-num" id="totalAmount">¥0</div><div class="summary-label">礼金总额</div></div>
+    <div class="summary-item"><div class="summary-num" id="avgAmount">¥0</div><div class="summary-label">平均礼金</div></div>
+  </div>
+</div>
+
+<!-- ====== 导航 ====== -->
+<div class="nav">
+  <button class="nav-btn active" data-tab="ledger" onclick="switchTab('ledger')">💌 礼簿</button>
+  <button class="nav-btn" data-tab="guest" onclick="switchTab('guest')">👥 宾客</button>
+  <button class="nav-btn" data-tab="stats" onclick="switchTab('stats')">📊 统计</button>
+</div>
+
+<!-- ====== 礼簿页 ====== -->
+<div class="page show" id="page-ledger">
+  <div class="page-body">
+    <button class="t-btn t-btn-pink" onclick="openAddModal()" style="margin-bottom:12px">➕ 记一笔礼金</button>
+    <div id="ledgerList"></div>
+  </div>
+</div>
+
+<!-- ====== 宾客页 ====== -->
+<div class="page" id="page-guest">
+  <div class="page-body">
+    <button class="t-btn t-btn-pink" onclick="openAddGuestModal()" style="margin-bottom:12px">➕ 添加宾客</button>
+    <input class="t-input" id="guestSearch" placeholder="🔍 搜索宾客..." oninput="renderGuest()" style="margin-bottom:10px;height:44px">
+    <div class="greeting-block">
+      <textarea id="greetingText" placeholder="写一段感谢词，展示在宾客列表顶部~" oninput="saveGreeting()">感谢大家百忙之中来参加我们的婚礼！💕</textarea>
+      <div class="g-hint">✏️ 点此编辑感谢语</div>
+    </div>
+    <div id="guestList"></div>
+  </div>
+</div>
+
+<!-- ====== 统计页 ====== -->
+<div class="page" id="page-stats">
+  <div class="page-body">
+    <div id="statsContent"></div>
+  </div>
+</div>
+
+<!-- ====== 添加礼金弹窗 ====== -->
+<div class="modal" id="addModal" onclick="if(event.target===this)closeModal()">
+  <div class="modal-sheet" onclick="event.stopPropagation()">
+    <div class="modal-handle"></div>
+    <h3>💌 礼金记录</h3>
+    <div class="sub">记录谁给了多少份子钱</div>
+    <div class="t-label">宾客姓名</div>
+    <input class="t-input" id="giftName" placeholder="如：张三" style="margin-bottom:6px">
+    <div class="t-label">礼金金额 (¥)</div>
+    <input class="t-input" id="giftAmount" type="number" placeholder="如：888" style="margin-bottom:6px">
+    <div class="t-label">备注 (可选)</div>
+    <input class="t-input" id="giftNote" placeholder="如：新郎同事 / 随礼" style="margin-bottom:16px">
+    <button class="t-btn t-btn-pink" onclick="saveGift()">💾 保存</button>
+  </div>
+</div>
+
+<!-- ====== 添加宾客弹窗 ====== -->
+<div class="modal" id="addGuestModal" onclick="if(event.target===this)closeGuestModal()">
+  <div class="modal-sheet" onclick="event.stopPropagation()">
+    <div class="modal-handle"></div>
+    <h3>👥 添加宾客</h3>
+    <div class="sub">确认谁会来参加婚礼</div>
+    <div class="t-label">姓名</div>
+    <input class="t-input" id="guestName" placeholder="如：李四" style="margin-bottom:6px">
+    <div class="t-label">人数</div>
+    <input class="t-input" id="guestCount" type="number" placeholder="如：3 (带家属)" value="1" style="margin-bottom:6px">
+    <div class="t-label">备注</div>
+    <input class="t-input" id="guestNote" placeholder="如：新娘同学 / 已确认" style="margin-bottom:16px">
+    <div style="display:flex;gap:8px;margin-bottom:16px">
+      <label style="flex:1;display:flex;align-items:center;gap:6px;padding:10px;border-radius:10px;border:1px solid #eee;font-size:14px">
+        <input type="checkbox" id="guestConfirm" checked> ✅ 已确认
+      </label>
+    </div>
+    <button class="t-btn t-btn-pink" onclick="saveGuest()">💾 保存</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+</div>
+
+<script>
+// ====== 数据 ======
+const DB={
+  get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},
+  set(k,v){localStorage.setItem(k,JSON.stringify(v))}
+}
+let gifts=[],guests=[];
+function loadData(){
+  gifts=DB.get('wedding_gifts')||[];
+  guests=DB.get('wedding_guests')||[];
+}
+function saveData(){DB.set('wedding_gifts',gifts);DB.set('wedding_guests',guests)}
+
+// ====== 初始化 ======
+loadData();
+document.getElementById('statsDate').textContent=new Date().toLocaleDateString('zh-CN');
+updateStats();
+renderLedger();
+renderGuest();
+
+// ====== 切页 ======
+function switchTab(tab){
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('show'));
+  document.getElementById('page-'+tab).classList.add('show');
+  if(tab==='ledger')renderLedger();
+  if(tab==='guest')renderGuest();
+  if(tab==='stats')renderStats();
+}
+
+// ====== 更新顶部统计 ======
+function updateStats(){
+  const total=gifts.reduce((s,g)=>s+parseFloat(g.amount),0);
+  document.getElementById('totalGuests').textContent=gifts.length;
+  document.getElementById('totalAmount').textContent='¥'+total.toFixed(0);
+  document.getElementById('avgAmount').textContent=gifts.length?'¥'+(total/gifts.length).toFixed(0):'¥0';
+}
+
+// ====== 礼簿 ======
+function renderLedger(){
+  const list=document.getElementById('ledgerList');
+  if(gifts.length===0){
+    list.innerHTML=`<div class="empty-state"><div class="e-icon">💌</div><p>还没有礼金记录</p><p class="sub">点击上面按钮记下第一笔份子钱</p></div>`;
+    return;
+  }
+  list.innerHTML=gifts.map((g,i)=>{
+    const icons=['🎉','🎊','🧧','💝','🌸','🎀'];
+    const icon=icons[Math.floor(Math.random()*icons.length)];
+    return `<div class="record-card">
+      <div class="record-avatar" style="background:rgba(231,84,128,.1)">${icon}</div>
+      <div class="record-info">
+        <div class="record-name">${g.name}</div>
+        <div class="record-meta">${g.note||''} ${g.time?'· '+g.time:''}</div>
+      </div>
+      <div class="record-amount">¥${parseFloat(g.amount).toFixed(0)}</div>
+      <button class="record-del" onclick="delGift(${i})">✕</button>
+    </div>`
+  }).join('');
+}
+
+function openAddModal(){
+  document.getElementById('addModal').classList.add('show');
+  document.getElementById('giftName').value='';
+  document.getElementById('giftAmount').value='';
+  document.getElementById('giftNote').value='';
+}
+
+function closeModal(){document.getElementById('addModal').classList.remove('show')}
+
+function saveGift(){
+  const name=document.getElementById('giftName').value.trim();
+  const amount=document.getElementById('giftAmount').value;
+  const note=document.getElementById('giftNote').value.trim();
+  if(!name){showToast('请输入姓名');return}
+  if(!amount||isNaN(amount)){showToast('请输入金额');return}
+  gifts.unshift({
+    name,amount:parseFloat(amount).toFixed(0),
+    note:note||'',
+    time:new Date().toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
+  });
+  saveData();updateStats();renderLedger();closeModal();
+  showToast('✅ 已记录 '+name+' 礼金 ¥'+amount);
+}
+
+function delGift(i){
+  if(!confirm('删除这条记录？'))return;
+  gifts.splice(i,1);saveData();updateStats();renderLedger();
+  showToast('已删除');
+}
+
+// ====== 宾客 ======
+function renderGuest(){
+  const search=document.getElementById('guestSearch').value.toLowerCase();
+  const list=document.getElementById('guestList');
+  const filtered=search?guests.filter(g=>g.name.includes(search)):guests;
+  if(filtered.length===0){
+    list.innerHTML=search?`<div class="empty-state"><p>未找到「${search}」</p></div>`:`<div class="empty-state"><div class="e-icon">👥</div><p>还没有宾客</p><p class="sub">点击上面按钮添加</p></div>`;
+    return;
+  }
+  const confirmed=filtered.filter(g=>g.confirmed).length;
+  const totalPeople=filtered.reduce((s,g)=>s+parseInt(g.count||1),0);
+  list.innerHTML=`<div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">共 ${filtered.length} 位宾客 · 确认 ${confirmed} 人 · 合计 ${totalPeople} 人</div>`+
+    filtered.map((g,i)=>{
+      const idx=guests.indexOf(g);
+      return `<div class="record-card">
+        <div class="record-avatar" style="background:${g.confirmed?'rgba(46,204,113,.15)':'rgba(255,193,7,.15)'}">${g.confirmed?'✅':'❓'}</div>
+        <div class="record-info">
+          <div class="record-name">${g.name} <span style="font-size:12px;color:var(--text-dim)">×${g.count||1}</span></div>
+          <div class="record-meta">${g.note||''}</div>
+        </div>
+        <button class="record-del" onclick="toggleGuestConfirm(${idx})" style="color:${g.confirmed?'var(--green)':'var(--text-dim)'}">${g.confirmed?'已到':'确认'}</button>
+        <button class="record-del" onclick="delGuest(${idx})">✕</button>
+      </div>`
+    }).join('');
+  // 恢复感谢语
+  const saved=DB.get('wedding_greeting');
+  if(saved)document.getElementById('greetingText').value=saved;
+}
+
+function openAddGuestModal(){
+  document.getElementById('addGuestModal').classList.add('show');
+  document.getElementById('guestName').value='';
+  document.getElementById('guestCount').value='1';
+  document.getElementById('guestNote').value='';
+  document.getElementById('guestConfirm').checked=true;
+}
+
+function closeGuestModal(){document.getElementById('addGuestModal').classList.remove('show')}
+
+function saveGuest(){
+  const name=document.getElementById('guestName').value.trim();
+  const count=document.getElementById('guestCount').value||1;
+  const note=document.getElementById('guestNote').value.trim();
+  const confirmed=document.getElementById('guestConfirm').checked;
+  if(!name){showToast('请输入姓名');return}
+  guests.push({name,count:parseInt(count)||1,note,confirmed});
+  saveData();renderGuest();closeGuestModal();
+  showToast('✅ 已添加 '+name);
+}
+
+function toggleGuestConfirm(i){
+  guests[i].confirmed=!guests[i].confirmed;
+  saveData();renderGuest();
+}
+
+function delGuest(i){
+  if(!confirm('删除 '+guests[i].name+'？'))return;
+  guests.splice(i,1);saveData();renderGuest();
+}
+
+function saveGreeting(){
+  const v=document.getElementById('greetingText').value;
+  DB.set('wedding_greeting',v);
+}
+
+// ====== 统计 ======
+function renderStats(){
+  const content=document.getElementById('statsContent');
+  if(gifts.length===0){
+    content.innerHTML=`<div class="empty-state"><div class="e-icon">📊</div><p>还没有数据</p><p class="sub">先在礼簿中记录礼金吧</p></div>`;
+    return;
+  }
+  const total=gifts.reduce((s,g)=>s+parseFloat(g.amount),0);
+  const amounts=gifts.map(g=>parseFloat(g.amount)).sort((a,b)=>b-a);
+  const max=amounts[0],min=amounts[amounts.length-1];
+  const avg=total/gifts.length.toFixed(0);
+  
+  // 金额分布
+  const dist={};
+  amounts.forEach(a=>{
+    const k=Math.floor(a/200)*200;
+    dist[k]=dist[k]||0;dist[k]++;
+  });
+  const distHTML=Object.keys(dist).sort((a,b)=>a-b).map(k=>{
+    const pct=dist[k]/gifts.length*100;
+    return `<div style="display:flex;align-items:center;gap:8px;margin:4px 0">
+      <span style="width:60px;font-size:12px;color:var(--text-dim)">¥${k}-${+k+199}</span>
+      <div style="flex:1;height:16px;background:#f0f0f0;border-radius:8px;overflow:hidden">
+        <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,var(--pink),#ff8fab);border-radius:8px;transition:.5s"></div>
+      </div>
+      <span style="font-size:12px">${dist[k]}笔</span>
+    </div>`
+  }).join('');
+
+  content.innerHTML=`
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:16px">
+      <div class="record-card" style="flex-direction:column;padding:16px;text-align:center">
+        <div style="font-size:11px;color:var(--text-dim);margin-bottom:2px">最高礼金</div>
+        <div style="font-size:22px;font-weight:700;color:var(--pink)">¥${max.toFixed(0)}</div>
+      </div>
+      <div class="record-card" style="flex-direction:column;padding:16px;text-align:center">
+        <div style="font-size:11px;color:var(--text-dim);margin-bottom:2px">最低礼金</div>
+        <div style="font-size:22px;font-weight:700;color:var(--text-dim)">¥${min.toFixed(0)}</div>
+      </div>
+      <div class="record-card" style="flex-direction:column;padding:16px;text-align:center">
+        <div style="font-size:11px;color:var(--text-dim);margin-bottom:2px">平均礼金</div>
+        <div style="font-size:22px;font-weight:700;color:var(--gold)">¥${Number(avg).toFixed(0)}</div>
+      </div>
+    </div>
+    <div class="record-card" style="flex-direction:column;padding:16px">
+      <div style="font-size:14px;font-weight:600;margin-bottom:8px">💰 礼金分布</div>
+      ${distHTML}
+    </div>
+    <div class="record-card" style="flex-direction:column;padding:16px">
+      <div style="font-size:14px;font-weight:600;margin-bottom:8px">🏆 礼金排行 (Top 10)</div>
+      ${gifts.sort((a,b)=>b.amount-a.amount).slice(0,10).map((g,i)=>
+        `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f5f5f5;font-size:14px">
+          <span>${i+1}. ${g.name}</span>
+          <span style="color:var(--pink);font-weight:600">¥${parseFloat(g.amount).toFixed(0)}</span>
+        </div>`
+      ).join('')}
+    </div>
+  `;
+}
+
+// ====== Toast ======
+let tt;
+function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2000)}
+</script>
+</body>
+</html>
